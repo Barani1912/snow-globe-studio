@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import type { ShakeSignal } from './features/globe3d/FluidSnowSystem';
 import { GlobeStage } from './features/globe3d/GlobeStage';
 import type { BuilderTab, SheetSnap } from './features/builder/Builder';
@@ -718,6 +719,7 @@ export function App() {
           />
         </Suspense>
       </main>
+      <Analytics />
     </div>
   );
 }
