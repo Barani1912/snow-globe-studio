@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { BaseStyle } from '../../shared/schema';
 import {
+  createBaseTrimBandTexture,
   createBrushedBrassTexture,
   createPlaqueCanvasTexture,
   createWalnutTextures,
@@ -50,15 +51,30 @@ export function GlobeBase({ baseStyle, to, from, greeting }: GlobeBaseProps) {
     return geo;
   }, []);
 
+  const inscriptionGeo = useMemo(() => {
+    // Follow exact bowed pedestal belly from bottom (-2.05) to top (-1.70) so text
+    // stays flush outside the curved lathe wall and UV.y aligns right-side-up.
+    const pts: THREE.Vector2[] = [
+      new THREE.Vector2(1.798, -2.06),
+      new THREE.Vector2(1.792, -1.96),
+      new THREE.Vector2(1.778, -1.86),
+      new THREE.Vector2(1.735, -1.77),
+      new THREE.Vector2(1.682, -1.67),
+    ];
+    return new THREE.LatheGeometry(pts, 40, -0.76, 1.52);
+  }, []);
+
   const walnut = useMemo(() => createWalnutTextures(), []);
   const brushedBrass = useMemo(() => createBrushedBrassTexture(), []);
+  const trimBand = useMemo(() => createBaseTrimBandTexture(), []);
 
   useEffect(() => {
     return () => {
       latheGeo.dispose();
       collarGeo.dispose();
+      inscriptionGeo.dispose();
     };
-  }, [latheGeo, collarGeo]);
+  }, [latheGeo, collarGeo, inscriptionGeo]);
 
   const plaqueTexture = useMemo(
     () => createPlaqueCanvasTexture(to, from, greeting, baseStyle),
@@ -118,25 +134,34 @@ export function GlobeBase({ baseStyle, to, from, greeting }: GlobeBaseProps) {
         />
       </mesh>
 
-      {/* Lower Brass Trim Ring */}
-      <mesh position={[0, -2.14, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.82, 0.028, 16, 72]} />
+      {/* Decorative Embroidered Filigree Trim Band on Lower Stepped Base */}
+      <mesh position={[0, -2.18, 0]} rotation={[0, Math.PI, 0]}>
+        <cylinderGeometry args={[1.882, 1.918, 0.088, 48, 1, true]} />
         <meshStandardMaterial
-          color="#d4ad60"
-          roughness={0.24}
-          metalness={0.94}
-          envMapIntensity={1.7}
+          map={trimBand}
+          roughness={0.44}
+          metalness={0.35}
+          envMapIntensity={1.15}
+          polygonOffset
+          polygonOffsetFactor={-1}
         />
       </mesh>
 
-      {/* Curved Engraved Front Nameplate */}
-      <mesh position={[0, -1.87, 0.055]} rotation={[-0.035, 0, 0]}>
-        <cylinderGeometry args={[1.73, 1.815, 0.35, 36, 1, true, -0.34, 0.68]} />
+      {/* Direct Printed Gold Serif Inscription Curved Flush Along Pedestal Belly */}
+      <mesh geometry={inscriptionGeo} renderOrder={4}>
         <meshStandardMaterial
           map={plaqueTexture}
-          roughness={0.32}
-          metalness={0.62}
-          envMapIntensity={1.35}
+          transparent
+          depthWrite={false}
+          roughness={0.28}
+          metalness={baseStyle === 'brass' ? 0.25 : 0.72}
+          emissive={baseStyle === 'brass' ? '#000000' : '#cfa34a'}
+          emissiveMap={plaqueTexture}
+          emissiveIntensity={baseStyle === 'brass' ? 0 : 0.36}
+          envMapIntensity={1.45}
+          side={THREE.DoubleSide}
+          polygonOffset
+          polygonOffsetFactor={-2}
         />
       </mesh>
     </group>

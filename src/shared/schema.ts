@@ -12,6 +12,12 @@ export type PaletteId = (typeof PALETTE_IDS)[number];
 export const SNOW_DENSITIES = ['light', 'medium', 'heavy'] as const;
 export type SnowDensity = (typeof SNOW_DENSITIES)[number];
 
+export const SNOW_STYLES = ['classic', 'stardust', 'crystal', 'flurry'] as const;
+export type SnowStyle = (typeof SNOW_STYLES)[number];
+
+export const SONG_IDS = ['jingle-bells', 'silent-night', 'wish-christmas'] as const;
+export type SongId = (typeof SONG_IDS)[number];
+
 export const ORNAMENT_KINDS = ['tree', 'star', 'gift', 'snowman', 'lamp'] as const;
 export type OrnamentKind = (typeof ORNAMENT_KINDS)[number];
 
@@ -29,6 +35,7 @@ export interface GlobeConfig {
   base: BaseStyle;
   palette: PaletteId;
   snow: SnowDensity;
+  snowStyle?: SnowStyle;
   ornaments: OrnamentPlacement[];
   seed: number;
   greeting: string;
@@ -53,6 +60,7 @@ export const ALLOWED_CONFIG_KEYS = new Set([
   'base',
   'palette',
   'snow',
+  'snowStyle',
   'ornaments',
   'seed',
   'greeting',
@@ -66,6 +74,7 @@ export const DEFAULT_GLOBE_CONFIG: GlobeConfig = {
   base: 'wood',
   palette: 'warm',
   snow: 'medium',
+  snowStyle: 'classic',
   ornaments: [
     { slot: 0, kind: 'tree' },
     { slot: 2, kind: 'lamp' },
@@ -231,6 +240,15 @@ export function validateGlobeConfig(raw: unknown): ValidationResult {
     ? record.snow
     : (warnings.push('Unknown snow density replaced with default.'), DEFAULT_GLOBE_CONFIG.snow);
 
+  let snowStyle: SnowStyle = 'classic';
+  if (record.snowStyle !== undefined) {
+    if (isOneOf(record.snowStyle, SNOW_STYLES)) {
+      snowStyle = record.snowStyle;
+    } else {
+      warnings.push('Unknown snow style replaced with default.');
+    }
+  }
+
   const seed =
     typeof record.seed === 'number' && Number.isInteger(record.seed) && record.seed >= 0
       ? normalizeSeed(record.seed)
@@ -303,6 +321,7 @@ export function validateGlobeConfig(raw: unknown): ValidationResult {
     base,
     palette,
     snow,
+    snowStyle,
     ornaments,
     seed,
     greeting,
@@ -320,6 +339,7 @@ export function cloneConfig(config: GlobeConfig): GlobeConfig {
     base: config.base,
     palette: config.palette,
     snow: config.snow,
+    snowStyle: config.snowStyle ?? 'classic',
     ornaments: config.ornaments.map((o) => ({ ...o })),
     seed: config.seed >>> 0,
     greeting: config.greeting,
@@ -335,6 +355,7 @@ export function stripPersonalFields(config: GlobeConfig): GlobeConfig {
     base: config.base,
     palette: config.palette,
     snow: config.snow,
+    snowStyle: config.snowStyle ?? 'classic',
     ornaments: config.ornaments.map((o) => ({ ...o })),
     seed: config.seed >>> 0,
     greeting: DEFAULT_GLOBE_CONFIG.greeting,
@@ -357,6 +378,7 @@ export function createDeterministicConfig(seed: number): GlobeConfig {
   const base = BASE_STYLES[Math.floor(rng() * BASE_STYLES.length)];
   const palette = PALETTE_IDS[Math.floor(rng() * PALETTE_IDS.length)];
   const snow = SNOW_DENSITIES[Math.floor(rng() * SNOW_DENSITIES.length)];
+  const snowStyle = SNOW_STYLES[Math.floor(rng() * SNOW_STYLES.length)];
 
   const count = 2 + Math.floor(rng() * 4); // 2..5 ornaments
   const availableSlots = [...ORNAMENT_SLOTS];
@@ -375,6 +397,7 @@ export function createDeterministicConfig(seed: number): GlobeConfig {
     base,
     palette,
     snow,
+    snowStyle,
     ornaments,
     seed: normalizeSeed(seed),
     greeting: DEFAULT_GLOBE_CONFIG.greeting,

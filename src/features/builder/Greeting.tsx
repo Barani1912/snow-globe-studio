@@ -138,8 +138,8 @@ export function Greeting({
           {cardFit?.truncated
             ? 'Note: Greeting is longer than 3 lines on the keepsake PNG card and will show an ellipsis (full text remains visible on the web card).'
             : cardFit
-              ? `Fits cleanly on keepsake card (${cardFit.lines.length}/3 ${cardFit.lines.length === 1 ? 'line' : 'lines'}). Supports English, Tamil, Arabic RTL & emoji.`
-              : 'Supports English, Tamil, Arabic RTL, emoji, and up to 3 lines on the keepsake card.'}
+              ? `Tap or click the globe to form this message in falling snow · Fits keepsake card (${cardFit.lines.length}/3 ${cardFit.lines.length === 1 ? 'line' : 'lines'}).`
+              : 'Tap or click the globe to form this message in falling snow. Supports English, Tamil, Arabic RTL & emoji.'}
         </p>
       </section>
 

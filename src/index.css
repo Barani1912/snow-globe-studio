@@ -270,6 +270,25 @@ body,
   font-size: 0.85rem;
 }
 
+.globe-tap-hint {
+  position: fixed;
+  top: calc(max(16px, env(safe-area-inset-top)) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  padding: 0.34rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 189, 112, 0.34);
+  background: rgba(11, 17, 32, 0.72);
+  color: #fae5b5;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
 /* Main Stage: Always 100% full-bleed so WebGL never resizes or shows edge shade bars */
 .main-layout {
   position: relative;

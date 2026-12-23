@@ -7,6 +7,8 @@ import type {
   PaletteId,
   SceneId,
   SnowDensity,
+  SnowStyle,
+  SongId,
 } from '../../shared/schema';
 import type { PhotoCropState } from '../photo/crop';
 import type { DecodedPhoto } from '../photo/decode';
@@ -32,6 +34,7 @@ interface BuilderProps {
   isExporting: boolean;
   paused: boolean;
   reduceMotion: boolean;
+  selectedSong: SongId;
   shakeSensor: UseShakeReturn;
   onChangeTab: (tab: BuilderTab) => void;
   onChangeSheetSnap: (snap: SheetSnap) => void;
@@ -41,6 +44,8 @@ interface BuilderProps {
   onSelectBase: (base: BaseStyle) => void;
   onSelectPalette: (palette: PaletteId) => void;
   onSelectSnow: (snow: SnowDensity) => void;
+  onSelectSnowStyle: (style: SnowStyle) => void;
+  onSelectSong: (song: SongId) => void;
   onSetOrnament: (slot: OrnamentSlot, kind: OrnamentKind | null) => void;
   onClearOrnaments: () => void;
   onChangeGreeting: (value: string) => void;
@@ -78,6 +83,7 @@ export function Builder({
   isExporting,
   paused,
   reduceMotion,
+  selectedSong,
   shakeSensor,
   onChangeTab,
   onChangeSheetSnap,
@@ -87,6 +93,8 @@ export function Builder({
   onSelectBase,
   onSelectPalette,
   onSelectSnow,
+  onSelectSnowStyle,
+  onSelectSong,
   onSetOrnament,
   onClearOrnaments,
   onChangeGreeting,
@@ -335,10 +343,13 @@ export function Builder({
             config={config}
             isEdited={isEdited}
             focusColorsFirst={activeTab === 'colors'}
+            selectedSong={selectedSong}
             onSelectScene={onSelectScene}
             onSelectBase={onSelectBase}
             onSelectPalette={onSelectPalette}
             onSelectSnow={onSelectSnow}
+            onSelectSnowStyle={onSelectSnowStyle}
+            onSelectSong={onSelectSong}
             onRandomize={onRandomize}
             onReset={onReset}
           />

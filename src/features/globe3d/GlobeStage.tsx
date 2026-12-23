@@ -154,7 +154,65 @@ function ResponsiveCamera({
   return null;
 }
 
-function VelvetBackdropHalo({ color }: { color: string }) {
+function WoodTabletopSurface({ warmColor }: { warmColor: string }) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uWarmColor: { value: new THREE.Color(warmColor) },
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uWarmColor;
+          varying vec2 vUv;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float outerFade = 1.0 - smoothstep(0.45, 0.96, r);
+            if (outerFade <= 0.001) discard;
+
+            // Subtle mahogany plank grain + warm pedestal bounce reflection
+            float plank = sin(p.y * 28.0 + sin(p.x * 5.0) * 0.6) * 0.5 + 0.5;
+            float seam = smoothstep(0.94, 0.99, sin(p.y * 9.0));
+            vec3 wood = mix(vec3(0.09, 0.045, 0.025), vec3(0.18, 0.095, 0.055), plank * 0.7) * (1.0 - seam * 0.45);
+
+            // Soft contact ambient occlusion under globe base (radius ~ 0.38 in normalized plane)
+            float shadow = smoothstep(0.22, 0.48, r);
+            // Warm studio candlelit reflection sheen around base & rear-left
+            float sheen = exp(-pow((r - 0.48) / 0.24, 2.0)) * 0.26;
+            float candlePool = exp(-length(p - vec2(-0.36, -0.30)) * 2.6) * 0.28;
+
+            vec3 col = wood * shadow + uWarmColor * (sheen + candlePool);
+            float alpha = clamp(outerFade * 0.88, 0.0, 0.9);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+      }),
+    [warmColor],
+  );
+
+  useEffect(() => {
+    return () => {
+      material.dispose();
+    };
+  }, [material]);
+
+  return (
+    <mesh position={[0, -2.115, 0]} rotation={[-Math.PI / 2, 0, 0]} material={material} renderOrder={0}>
+      <planeGeometry args={[10.5, 10.5]} />
+    </mesh>
+  );
+}
+
+function VelvetBackdropHalo({ color, warmColor }: { color: string; warmColor: string }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -162,6 +220,7 @@ function VelvetBackdropHalo({ color }: { color: string }) {
         depthWrite: false,
         uniforms: {
           uColor: { value: new THREE.Color(color) },
+          uWarmColor: { value: new THREE.Color(warmColor) },
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -172,16 +231,26 @@ function VelvetBackdropHalo({ color }: { color: string }) {
         `,
         fragmentShader: /* glsl */ `
           uniform vec3 uColor;
+          uniform vec3 uWarmColor;
           varying vec2 vUv;
           void main() {
-            float d = length((vUv - 0.5) * 2.0);
+            vec2 p = (vUv - 0.5) * 2.0;
+            float d = length(p);
             float radialFade = smoothstep(1.0, 0.45, d);
             float alpha = exp(-d * d * 3.8) * 0.45 * radialFade;
-            gl_FragColor = vec4(uColor, alpha);
+
+            // Subtle distant candle warmth (left-lower) & fairy-light bokeh dots (right)
+            float candleBokeh = exp(-length(p - vec2(-0.42, -0.18)) * 5.2) * 0.24;
+            float treeBokeh1 = exp(-length(p - vec2(0.46, 0.08)) * 12.0) * 0.14;
+            float treeBokeh2 = exp(-length(p - vec2(0.54, -0.12)) * 10.0) * 0.14;
+
+            vec3 col = uColor * alpha + uWarmColor * (candleBokeh + treeBokeh1 + treeBokeh2);
+            float totalA = clamp(alpha + candleBokeh + treeBokeh1 + treeBokeh2, 0.0, 0.72);
+            gl_FragColor = vec4(col, totalA);
           }
         `,
       }),
-    [color],
+    [color, warmColor],
   );
 
   useEffect(() => {
@@ -324,8 +393,9 @@ function GlobeAssembly({
       />
       {tier !== 'lite' && <StudioEnvironment palette={palette} />}
 
-      {/* Soft seamless radial velvet glow behind the globe */}
-      <VelvetBackdropHalo color={palette.skyBottom} />
+      {/* Soft seamless radial velvet glow behind the globe + reflective mahogany tabletop */}
+      <VelvetBackdropHalo color={palette.skyBottom} warmColor={palette.warmLight} />
+      <WoodTabletopSurface warmColor={palette.warmLight} />
 
       <ambientLight intensity={0.5} color={palette.rimLight} />
       <directionalLight
@@ -359,6 +429,8 @@ function GlobeAssembly({
 
         <FluidSnowSystem
           density={config.snow}
+          snowStyle={config.snowStyle ?? 'classic'}
+          greeting={config.greeting}
           seed={config.seed}
           palette={palette}
           tier={tier}

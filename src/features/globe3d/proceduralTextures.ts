@@ -178,6 +178,73 @@ export function createSnowBumpTexture(): THREE.CanvasTexture {
  * Generates an engraved curved nameplate CanvasTexture for the 3D globe base.
  * Safely handles English, Tamil, Arabic RTL, and emoji without clipping.
  */
+let cachedBaseTrim: THREE.CanvasTexture | null = null;
+
+/**
+ * Generates an heirloom gold & festive lattice trim band for the lower stepped base lip.
+ */
+export function createBaseTrimBandTexture(): THREE.CanvasTexture {
+  if (cachedBaseTrim) {
+    return cachedBaseTrim;
+  }
+
+  const w = 512;
+  const h = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#2d170b';
+  ctx.fillRect(0, 0, w, h);
+
+  // Top & bottom gold metallic piping lines
+  ctx.fillStyle = '#e5be6e';
+  ctx.fillRect(0, 2, w, 4);
+  ctx.fillRect(0, h - 6, w, 4);
+
+  // Repeating diamond/cross-stitch keepsake motif
+  const step = 24;
+  for (let x = 0; x < w; x += step) {
+    const cx = x + step / 2;
+    const cy = h / 2;
+
+    ctx.fillStyle = '#b42b33';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 11);
+    ctx.lineTo(cx + 8, cy);
+    ctx.lineTo(cx, cy + 11);
+    ctx.lineTo(cx - 8, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f5dc99';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 5);
+    ctx.lineTo(cx + 4, cy);
+    ctx.lineTo(cx, cy + 5);
+    ctx.lineTo(cx - 4, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#d4af60';
+    ctx.fillRect(x + 1, cy - 2, 3, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(4, 1);
+  cachedBaseTrim = tex;
+  return tex;
+}
+
+/**
+ * Generates transparent-background curved serif typography printed directly
+ * onto the turned pedestal belly itself (matching the heirloom reference look).
+ * Safely handles English, Tamil, Arabic RTL, and emoji without clipping.
+ */
 export function createPlaqueCanvasTexture(
   to: string | undefined,
   from: string | undefined,
@@ -191,53 +258,7 @@ export function createPlaqueCanvasTexture(
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Metallic brass / silver gradient plate
-  const isBlueBase = baseStyle === 'blue';
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  if (isBlueBase) {
-    grad.addColorStop(0, '#d7c391');
-    grad.addColorStop(0.5, '#fae9bb');
-    grad.addColorStop(1, '#c6ab70');
-  } else {
-    grad.addColorStop(0, '#caa156');
-    grad.addColorStop(0.48, '#f8e2a6');
-    grad.addColorStop(1, '#b68c42');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle brushed metal sheen
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  for (let y = 0; y < h; y += 3) {
-    ctx.fillRect(0, y, w, 1);
-  }
-
-  // Engraved recessed double border
-  ctx.strokeStyle = 'rgba(58, 38, 14, 0.68)';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(16, 16, w - 32, h - 32);
-
-  ctx.strokeStyle = 'rgba(255, 245, 215, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(26, 26, w - 52, h - 52);
-
-  // Corner rivets
-  const rivets: [number, number][] = [
-    [40, 40],
-    [w - 40, 40],
-    [40, h - 40],
-    [w - 40, h - 40],
-  ];
-  for (const [rx, ry] of rivets) {
-    ctx.beginPath();
-    ctx.arc(rx, ry, 8, 0, Math.PI * 2);
-    ctx.fillStyle = '#7c5c26';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(rx - 2, ry - 2, 3, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff0c4';
-    ctx.fill();
-  }
+  ctx.clearRect(0, 0, w, h);
 
   // Determine inscription text
   const cleanTo = to?.trim();
@@ -252,11 +273,11 @@ export function createPlaqueCanvasTexture(
     primaryLine = `For ${cleanTo}`;
     secondaryLine = greeting.trim() || 'Winter 2026';
   } else if (cleanFrom) {
-    primaryLine = greeting.trim() || 'Season’s Greetings';
+    primaryLine = greeting.trim() || 'Happy Holidays';
     secondaryLine = `With love, ${cleanFrom}`;
   } else {
-    primaryLine = greeting.trim() || 'Season’s Greetings';
-    secondaryLine = 'Winter 2026';
+    primaryLine = greeting.trim() || 'Merry Christmas';
+    secondaryLine = '';
   }
 
   const fontStack =
@@ -265,28 +286,37 @@ export function createPlaqueCanvasTexture(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Primary engraved text
-  ctx.font = `700 50px ${fontStack}`;
-  const wrappedPrimary = wrapUnicodeText(ctx, primaryLine, w - 160, 1);
-  const pText = wrappedPrimary.lines[0] ?? primaryLine;
-  ctx.direction = detectTextDirection(pText);
+  // High-contrast printed metallic ink matched to pedestal material
+  const isBrassBase = baseStyle === 'brass';
+  const mainColor = isBrassBase ? '#231305' : '#fae09e';
+  const shadowColor = isBrassBase ? 'rgba(255, 240, 198, 0.55)' : 'rgba(12, 6, 2, 0.72)';
+  const subColor = isBrassBase ? '#3b230b' : '#f1d48a';
 
-  // Etched highlight + crisp dark bronze ink
-  ctx.fillStyle = 'rgba(255, 249, 232, 0.72)';
-  ctx.fillText(pText, w / 2, secondaryLine ? 96 : 128);
-  ctx.fillStyle = '#1d1004';
-  ctx.fillText(pText, w / 2, secondaryLine ? 94 : 126);
+  // Decorative 4-point star flourishes around main inscription
+  const pFontSize = secondaryLine ? 78 : 104;
+  ctx.font = `700 ${pFontSize}px ${fontStack}`;
+  const wrappedPrimary = wrapUnicodeText(ctx, primaryLine, w - 120, 1);
+  const baseText = wrappedPrimary.lines[0] ?? primaryLine;
+  const dir = detectTextDirection(baseText);
+  const decoratedPrimary = dir === 'rtl' ? baseText : `✦ ${baseText} ✦`;
+  ctx.direction = dir;
+
+  const yPrimary = secondaryLine ? 88 : 128;
+  ctx.fillStyle = shadowColor;
+  ctx.fillText(decoratedPrimary, w / 2, yPrimary + 3);
+  ctx.fillStyle = mainColor;
+  ctx.fillText(decoratedPrimary, w / 2, yPrimary);
 
   if (secondaryLine) {
-    ctx.font = `600 34px ${fontStack}`;
-    const wrappedSec = wrapUnicodeText(ctx, secondaryLine, w - 170, 1);
+    ctx.font = `600 50px ${fontStack}`;
+    const wrappedSec = wrapUnicodeText(ctx, secondaryLine, w - 130, 1);
     const sText = wrappedSec.lines[0] ?? secondaryLine;
     ctx.direction = detectTextDirection(sText);
 
-    ctx.fillStyle = 'rgba(255, 249, 232, 0.62)';
-    ctx.fillText(sText, w / 2, 158);
-    ctx.fillStyle = '#2d1a07';
-    ctx.fillText(sText, w / 2, 156);
+    ctx.fillStyle = shadowColor;
+    ctx.fillText(sText, w / 2, 174);
+    ctx.fillStyle = subColor;
+    ctx.fillText(sText, w / 2, 172);
   }
 
   const tex = new THREE.CanvasTexture(canvas);

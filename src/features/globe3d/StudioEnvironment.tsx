@@ -48,27 +48,62 @@ function buildStudioEnvMap(
   const circleGeo = new THREE.CircleGeometry(0.5, 24);
   const materials: THREE.Material[] = [];
 
-  // Main curved studio softbox upper-left -> signature curved dome glare
-  addStudioPanel(
-    envScene,
-    rectGeo,
-    '#fffaf2',
-    3.2,
-    [-4.5, 4.4, 3.6],
-    [0.55, 0.72, -0.25],
-    [3.8, 1.35, 1],
-    materials,
-  );
+  // 4-pane Studio Window softboxes upper-left -> iconic glass dome reflection
+  const paneOffsets: [number, number][] = [
+    [-0.95, 0.62],
+    [0.95, 0.62],
+    [-0.95, -0.62],
+    [0.95, -0.62],
+  ];
+  for (const [px, py] of paneOffsets) {
+    addStudioPanel(
+      envScene,
+      rectGeo,
+      '#eef6ff',
+      2.9,
+      [-4.6 + px * 0.42, 4.1 + py * 0.52, 3.6 - px * 0.28],
+      [0.52, 0.74, -0.22],
+      [1.55, 0.85, 1],
+      materials,
+    );
+  }
+
+  // Warm fairy-light garland dots along upper-right & left interior shoulder
+  for (let i = 0; i < 6; i += 1) {
+    const t = i / 5;
+    addStudioPanel(
+      envScene,
+      circleGeo,
+      i % 2 === 0 ? '#ffd27a' : '#ff9a5a',
+      4.2,
+      [4.2 - t * 2.1, 3.8 - Math.sin(t * Math.PI) * 1.1, 2.2 - t * 3.4],
+      [0.2, -0.8, 0],
+      [0.42, 0.42, 1],
+      materials,
+    );
+  }
 
   // Thin window-pane studio strip left
   addStudioPanel(
     envScene,
     rectGeo,
-    '#e6f2ff',
-    2.4,
-    [-5.6, 1.2, 2.4],
+    '#d9ebff',
+    2.2,
+    [-5.6, 1.0, 2.4],
     [0, Math.PI * 0.44, 0],
-    [0.45, 4.2, 1],
+    [0.42, 4.0, 1],
+    materials,
+  );
+
+  // Warm candle glow off to left-rear for festive rim contrast
+  addStudioPanel(
+    envScene,
+    circleGeo,
+    '#ff9d42',
+    2.6,
+    [-3.8, -0.9, -3.4],
+    [0, 0.8, 0],
+    [2.4, 2.4, 1],
     materials,
   );
 
@@ -77,10 +112,10 @@ function buildStudioEnvMap(
     envScene,
     rectGeo,
     rimLight,
-    3.4,
-    [5.1, 2.0, -1.6],
+    3.2,
+    [5.1, 1.8, -1.6],
     [0.15, -Math.PI * 0.62, 0],
-    [0.65, 5.2, 1],
+    [0.62, 5.0, 1],
     materials,
   );
 

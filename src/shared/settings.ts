@@ -1,8 +1,11 @@
+import { SONG_IDS, type SongId } from './schema';
+
 export type QualityTier = 'studio' | 'balanced' | 'lite';
 export type MotionPreference = 'system' | 'reduce' | 'full';
 
 export interface UserSettings {
   muted: boolean;
+  song: SongId;
   reduceMotion: boolean;
   motionPreference: MotionPreference;
   quality: QualityTier | 'auto';
@@ -44,6 +47,7 @@ export function loadUserSettings(): UserSettings {
   const sysReduce = detectSystemReducedMotion();
   const defaults: UserSettings = {
     muted: false,
+    song: 'jingle-bells',
     reduceMotion: sysReduce,
     motionPreference: 'system',
     quality: 'auto',
@@ -65,8 +69,14 @@ export function loadUserSettings(): UserSettings {
         ? sysReduce
         : motionPreference === 'reduce';
 
+    const song: SongId =
+      typeof parsed.song === 'string' && (SONG_IDS as readonly string[]).includes(parsed.song)
+        ? (parsed.song as SongId)
+        : 'jingle-bells';
+
     return {
       muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
+      song,
       reduceMotion,
       motionPreference,
       quality:

@@ -37,6 +37,8 @@ import {
   type PaletteId,
   type SceneId,
   type SnowDensity,
+  type SnowStyle,
+  type SongId,
 } from './shared/schema';
 import {
   detectRecommendedQualityTier,
@@ -55,6 +57,7 @@ type ConfigAction =
   | { type: 'base'; base: BaseStyle }
   | { type: 'palette'; palette: PaletteId }
   | { type: 'snow'; snow: SnowDensity }
+  | { type: 'snowStyle'; snowStyle: SnowStyle }
   | { type: 'setOrnament'; slot: OrnamentSlot; kind: OrnamentKind | null }
   | { type: 'clearOrnaments' }
   | { type: 'greeting'; greeting: string }
@@ -75,6 +78,8 @@ function configReducer(state: GlobeConfig, action: ConfigAction): GlobeConfig {
       return { ...state, palette: action.palette };
     case 'snow':
       return { ...state, snow: action.snow };
+    case 'snowStyle':
+      return { ...state, snowStyle: action.snowStyle };
     case 'setOrnament': {
       const next = state.ornaments.filter((o) => o.slot !== action.slot);
       if (action.kind !== null) {
@@ -124,11 +129,13 @@ export function App() {
 
   const [settings, setSettings] = useState<UserSettings>(() => loadUserSettings());
   const [paused, setPaused] = useState(false);
+  const [showTapHint, setShowTapHint] = useState(true);
   const [shakeSignal, setShakeSignal] = useState<ShakeSignal>({
     nonce: 1,
     strength: 0.7,
     dirX: 0.15,
     dirZ: 0,
+    morphText: false,
   });
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [isExporting, setIsExporting] = useState(false);
@@ -158,11 +165,12 @@ export function App() {
   useEffect(() => {
     saveUserSettings(settings);
     const audio = getAudio();
+    audio.setSong(settings.song);
     if (settings.muted) {
       audio.setMuted(true);
       return;
     }
-    // Defer initial MP3 stream setup until after first globe frame so audio never competes with WebGL startup
+    // Defer initial audio start until after first globe frame so playback never competes with WebGL startup
     const timer = window.setTimeout(() => {
       audio.setMuted(false);
     }, 250);
@@ -254,6 +262,7 @@ export function App() {
         strength,
         dirX,
         dirZ,
+        morphText: true,
       }));
       audioRef.current?.playShakeChime(strength);
       setLiveAnnouncement('Snow is swirling inside the globe.');
@@ -273,6 +282,7 @@ export function App() {
 
   const handleGlobeInteractionShake = useCallback(
     (strength = 1.0, dirX = 0.2, dirZ = -0.1) => {
+      setShowTapHint(false);
       // On iOS Safari, gently request motion permission on the user's first globe tap
       if (
         shakeSensor.supported &&
@@ -286,6 +296,10 @@ export function App() {
     },
     [shakeSensor, settings.reduceMotion, triggerShake],
   );
+
+  const handleSelectSong = useCallback((song: SongId) => {
+    setSettings((prev) => ({ ...prev, song, muted: false }));
+  }, []);
 
   const handleToggleMute = () => {
     setSettings((prev) => {
@@ -403,10 +417,16 @@ export function App() {
         {liveAnnouncement}
       </div>
 
-      {/* Top-Left Title + Top-Right Music & Settings Icon HUD */}
+      {/* Top-Left Title + Subtle Tap Hint + Top-Right Music & Settings Icon HUD */}
       <div className="top-brand-title" aria-hidden="true">
         Make a Wish
       </div>
+
+      {showTapHint && !settingsOpen && (
+        <div className="globe-tap-hint" aria-hidden="true">
+          Click the globe to spell your wish ✨
+        </div>
+      )}
 
       <div className="floating-hud" role="toolbar" aria-label="Snow globe controls">
         <button
@@ -679,6 +699,7 @@ export function App() {
             isExporting={isExporting}
             paused={paused}
             reduceMotion={settings.reduceMotion}
+            selectedSong={settings.song}
             shakeSensor={shakeSensor}
             onChangeTab={setBuilderTab}
             onChangeSheetSnap={(snap) => {
@@ -696,6 +717,10 @@ export function App() {
               dispatch({ type: 'palette', palette: paletteId })
             }
             onSelectSnow={(snow) => dispatch({ type: 'snow', snow })}
+            onSelectSnowStyle={(snowStyle) =>
+              dispatch({ type: 'snowStyle', snowStyle })
+            }
+            onSelectSong={handleSelectSong}
             onSetOrnament={(slot, kind) =>
               dispatch({ type: 'setOrnament', slot, kind })
             }

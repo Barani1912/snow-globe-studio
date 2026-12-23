@@ -13,39 +13,205 @@ interface DioramaSceneProps {
   reduceMotion: boolean;
 }
 
+let cachedLightSpillTex: THREE.CanvasTexture | null = null;
+function getSnowLightSpillTexture(): THREE.CanvasTexture {
+  if (cachedLightSpillTex) return cachedLightSpillTex;
+  const size = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, 'rgba(255, 226, 158, 0.72)');
+  grad.addColorStop(0.45, 'rgba(255, 194, 102, 0.28)');
+  grad.addColorStop(1, 'rgba(255, 180, 90, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedLightSpillTex = tex;
+  return tex;
+}
+
+function SnowLightSpill({
+  position,
+  scale = 0.56,
+  color = '#ffd27a',
+  opacity = 0.42,
+}: {
+  position: [number, number, number];
+  scale?: number;
+  color?: string;
+  opacity?: number;
+}) {
+  const spillTex = useMemo(() => getSnowLightSpillTexture(), []);
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[scale, scale]} />
+      <meshBasicMaterial
+        map={spillTex}
+        color={color}
+        transparent
+        opacity={opacity}
+        blending={THREE.AdditiveBlending}
+        depthWrite={false}
+      />
+    </mesh>
+  );
+}
+
 function PineTree({
   position,
   scale = 1,
   snowColor,
-  foliageColor = '#1c4431',
+  foliageColor = '#173c2a',
+  decorated = false,
 }: {
   position: [number, number, number];
   scale?: number;
   snowColor: string;
   foliageColor?: string;
+  decorated?: boolean;
 }) {
+  const tiers = [
+    { y: 0.22, r: 0.29, h: 0.26, snowR: 0.24, snowH: 0.14, rot: 0.0, col: foliageColor },
+    { y: 0.36, r: 0.245, h: 0.25, snowR: 0.20, snowH: 0.135, rot: 0.42, col: '#1c4833' },
+    { y: 0.50, r: 0.20, h: 0.24, snowR: 0.165, snowH: 0.13, rot: 0.85, col: '#20543c' },
+    { y: 0.63, r: 0.155, h: 0.21, snowR: 0.128, snowH: 0.12, rot: 0.22, col: '#256045' },
+    { y: 0.75, r: 0.11, h: 0.19, snowR: 0.095, snowH: 0.135, rot: 0.65, col: '#2a6b4d' },
+  ];
+
+  const ornaments = useMemo(
+    () => [
+      { pos: [0.16, 0.25, 0.14] as [number, number, number], col: '#ffd978' },
+      { pos: [-0.15, 0.32, 0.13] as [number, number, number], col: '#e24a4f' },
+      { pos: [0.11, 0.45, -0.11] as [number, number, number], col: '#ffd978' },
+      { pos: [-0.10, 0.52, 0.11] as [number, number, number], col: '#78d5ff' },
+      { pos: [0.06, 0.64, 0.09] as [number, number, number], col: '#ffd978' },
+    ],
+    [],
+  );
+
   return (
     <group position={position} scale={scale}>
-      <mesh position={[0, 0.1, 0]}>
-        <cylinderGeometry args={[0.045, 0.065, 0.22, 8]} />
-        <meshStandardMaterial color="#4a2e1d" roughness={0.9} />
+      {/* Textured bark trunk */}
+      <mesh position={[0, 0.10, 0]}>
+        <cylinderGeometry args={[0.042, 0.068, 0.22, 8]} />
+        <meshStandardMaterial color="#422817" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 0.28, 0]}>
-        <coneGeometry args={[0.26, 0.34, 12]} />
-        <meshStandardMaterial color={foliageColor} roughness={0.82} />
+      {/* 5 staggered spruce bough layers + heavy snow accumulation */}
+      {tiers.map((t, i) => (
+        <group key={i} rotation={[0, t.rot, 0]}>
+          <mesh position={[0, t.y, 0]}>
+            <coneGeometry args={[t.r, t.h, 7]} />
+            <meshStandardMaterial color={t.col} roughness={0.84} flatShading />
+          </mesh>
+          <mesh position={[0, t.y + t.h * 0.26, 0]}>
+            <coneGeometry args={[t.snowR, t.snowH, 7]} />
+            <meshStandardMaterial color={snowColor} roughness={0.62} />
+          </mesh>
+        </group>
+      ))}
+      {decorated && (
+        <>
+          {ornaments.map((o, idx) => (
+            <mesh key={idx} position={o.pos}>
+              <sphereGeometry args={[0.022, 8, 8]} />
+              <meshStandardMaterial
+                color={o.col}
+                emissive={o.col}
+                emissiveIntensity={2.2}
+                roughness={0.2}
+              />
+            </mesh>
+          ))}
+          {/* Glowing Golden Star Topper */}
+          <mesh position={[0, 0.89, 0]}>
+            <octahedronGeometry args={[0.048, 0]} />
+            <meshStandardMaterial
+              color="#fff0a8"
+              emissive="#ffd25a"
+              emissiveIntensity={2.8}
+              roughness={0.18}
+            />
+          </mesh>
+        </>
+      )}
+    </group>
+  );
+}
+
+function MiniSnowman({
+  position,
+  rotationY = 0.2,
+  snowColor,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  snowColor: string;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <mesh position={[0, 0.08, 0]}>
+        <sphereGeometry args={[0.092, 14, 12]} />
+        <meshStandardMaterial color={snowColor} roughness={0.66} />
       </mesh>
-      <mesh position={[0, 0.45, 0]}>
-        <coneGeometry args={[0.2, 0.3, 12]} />
-        <meshStandardMaterial color="#21523b" roughness={0.78} />
+      <mesh position={[0, 0.195, 0]}>
+        <sphereGeometry args={[0.068, 14, 12]} />
+        <meshStandardMaterial color={snowColor} roughness={0.66} />
       </mesh>
-      <mesh position={[0, 0.61, 0]}>
-        <coneGeometry args={[0.14, 0.24, 12]} />
-        <meshStandardMaterial color="#276145" roughness={0.74} />
+      <mesh position={[0, 0.29, 0]}>
+        <sphereGeometry args={[0.048, 14, 12]} />
+        <meshStandardMaterial color={snowColor} roughness={0.66} />
       </mesh>
-      {/* Snow cap on top tier */}
-      <mesh position={[0, 0.67, 0]}>
-        <coneGeometry args={[0.105, 0.15, 12]} />
-        <meshStandardMaterial color={snowColor} roughness={0.62} />
+      {/* Red knitted scarf */}
+      <mesh position={[0, 0.245, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.048, 0.014, 8, 16]} />
+        <meshStandardMaterial color="#b92d35" roughness={0.78} />
+      </mesh>
+      {/* Carrot nose */}
+      <mesh position={[0, 0.29, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.011, 0.042, 6]} />
+        <meshStandardMaterial color="#e67322" roughness={0.65} />
+      </mesh>
+      {/* Top hat */}
+      <mesh position={[0, 0.335, 0]}>
+        <cylinderGeometry args={[0.062, 0.062, 0.012, 12]} />
+        <meshStandardMaterial color="#1f2128" roughness={0.55} />
+      </mesh>
+      <mesh position={[0, 0.368, 0]}>
+        <cylinderGeometry args={[0.038, 0.042, 0.058, 12]} />
+        <meshStandardMaterial color="#1f2128" roughness={0.55} />
+      </mesh>
+    </group>
+  );
+}
+
+function WoodenFence({
+  position,
+  rotationY = 0,
+  posts = 5,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  posts?: number;
+}) {
+  const span = (posts - 1) * 0.095;
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {Array.from({ length: posts }).map((_, i) => (
+        <mesh key={i} position={[-span / 2 + i * 0.095, 0.06, 0]}>
+          <boxGeometry args={[0.026, 0.13, 0.018]} />
+          <meshStandardMaterial color="#59351e" roughness={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.085, 0.008]}>
+        <boxGeometry args={[span + 0.04, 0.016, 0.012]} />
+        <meshStandardMaterial color="#4a2b18" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.038, 0.008]}>
+        <boxGeometry args={[span + 0.04, 0.016, 0.012]} />
+        <meshStandardMaterial color="#4a2b18" roughness={0.9} />
       </mesh>
     </group>
   );
@@ -226,76 +392,117 @@ function CottageScene({
     <group>
       {/* Main Alpine Stone & Timber Cottage */}
       <group position={[0, baseY, -0.08]}>
-        {/* Lower stone body */}
-        <mesh position={[0, 0.28, 0]}>
-          <boxGeometry args={[0.88, 0.56, 0.72]} />
-          <meshStandardMaterial color="#dfd4c6" roughness={0.88} />
+        {/* Fieldstone foundation plinth */}
+        <mesh position={[0, 0.055, 0]}>
+          <boxGeometry args={[0.92, 0.11, 0.76]} />
+          <meshStandardMaterial color="#676b73" roughness={0.94} />
         </mesh>
+        {/* Lower stone/plaster body */}
+        <mesh position={[0, 0.31, 0]}>
+          <boxGeometry args={[0.88, 0.48, 0.72]} />
+          <meshStandardMaterial color="#e4d9cb" roughness={0.88} />
+        </mesh>
+        {/* Corner timber posts */}
+        {[
+          [-0.425, -0.345],
+          [0.425, -0.345],
+          [-0.425, 0.345],
+          [0.425, 0.345],
+        ].map(([cx, cz], idx) => (
+          <mesh key={idx} position={[cx, 0.31, cz]}>
+            <boxGeometry args={[0.045, 0.49, 0.045]} />
+            <meshStandardMaterial color="#4e301c" roughness={0.86} />
+          </mesh>
+        ))}
         {/* Timber beam trim */}
-        <mesh position={[0, 0.54, 0]}>
-          <boxGeometry args={[0.91, 0.06, 0.75]} />
+        <mesh position={[0, 0.55, 0]}>
+          <boxGeometry args={[0.92, 0.06, 0.76]} />
           <meshStandardMaterial color="#4e301c" roughness={0.85} />
         </mesh>
         {/* Pitched roof */}
-        <mesh position={[0, 0.78, 0]} rotation={[0, Math.PI / 4, 0]}>
-          <coneGeometry args={[0.72, 0.52, 4]} />
+        <mesh position={[0, 0.79, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[0.74, 0.52, 4]} />
           <meshStandardMaterial color="#583324" roughness={0.78} />
         </mesh>
-        {/* Thick snow blanket on roof */}
-        <mesh position={[0, 0.815, 0]} rotation={[0, Math.PI / 4, 0]}>
-          <coneGeometry args={[0.735, 0.5, 4]} />
+        {/* Thick overhanging snow blanket on roof */}
+        <mesh position={[0, 0.825, 0]} rotation={[0, Math.PI / 4, 0]}>
+          <coneGeometry args={[0.76, 0.5, 4]} />
           <meshStandardMaterial color={palette.snowTint} roughness={0.62} />
         </mesh>
         {/* Stone chimney */}
-        <mesh position={[0.26, 0.82, -0.14]}>
+        <mesh position={[0.26, 0.84, -0.14]}>
           <boxGeometry args={[0.14, 0.42, 0.14]} />
           <meshStandardMaterial color="#7b6f69" roughness={0.92} />
         </mesh>
-        <ChimneySmoke origin={[0.26, 1.06, -0.14]} reduceMotion={reduceMotion} />
+        <mesh position={[0.26, 1.045, -0.14]}>
+          <boxGeometry args={[0.17, 0.032, 0.17]} />
+          <meshStandardMaterial color={palette.snowTint} roughness={0.65} />
+        </mesh>
+        <ChimneySmoke origin={[0.26, 1.08, -0.14]} reduceMotion={reduceMotion} />
 
         {/* Wooden Door & Festive Wreath */}
-        <mesh position={[0, 0.19, 0.365]}>
+        <mesh position={[0, 0.21, 0.365]}>
           <boxGeometry args={[0.18, 0.34, 0.03]} />
           <meshStandardMaterial color="#5c351e" roughness={0.78} />
         </mesh>
-        <mesh position={[0, 0.25, 0.386]}>
+        <mesh position={[0, 0.27, 0.386]}>
           <torusGeometry args={[0.045, 0.015, 8, 16]} />
           <meshStandardMaterial color="#235c3b" roughness={0.75} />
         </mesh>
-        <mesh position={[0, 0.295, 0.395]}>
+        <mesh position={[0, 0.315, 0.395]}>
           <sphereGeometry args={[0.014, 8, 8]} />
           <meshStandardMaterial color="#c9383e" roughness={0.5} />
         </mesh>
         {/* Porch lantern */}
-        <mesh position={[0.14, 0.31, 0.39]}>
+        <mesh position={[0.14, 0.32, 0.39]}>
           <sphereGeometry args={[0.032, 10, 10]} />
           <meshStandardMaterial
             color="#fff2cb"
             emissive={palette.windowGlow}
-            emissiveIntensity={3.0}
+            emissiveIntensity={3.2}
           />
         </mesh>
 
         {/* Warm glowing windows */}
         <GlowingWindow
-          position={[-0.24, 0.3, 0.366]}
+          position={[-0.24, 0.32, 0.366]}
           glowColor={palette.windowGlow}
         />
         <GlowingWindow
-          position={[0.24, 0.3, 0.366]}
+          position={[0.24, 0.32, 0.366]}
           glowColor={palette.windowGlow}
         />
         <GlowingWindow
-          position={[-0.445, 0.3, 0]}
+          position={[-0.445, 0.32, 0]}
           rotation={[0, -Math.PI / 2, 0]}
           glowColor={palette.windowGlow}
         />
         <GlowingWindow
-          position={[0.445, 0.3, 0]}
+          position={[0.445, 0.32, 0]}
           rotation={[0, Math.PI / 2, 0]}
           glowColor={palette.windowGlow}
         />
       </group>
+
+      {/* Warm golden window & porch light spill onto the front snow */}
+      <SnowLightSpill
+        position={[0.0, moundHeightAt(0, 0.42) + 0.012, 0.42]}
+        scale={0.85}
+        color={palette.windowGlow}
+        opacity={0.46}
+      />
+
+      {/* Rustic wooden fence & friendly snowman */}
+      <WoodenFence
+        position={[-0.64, moundHeightAt(-0.64, 0.28) - 0.01, 0.28]}
+        rotationY={0.32}
+        posts={5}
+      />
+      <MiniSnowman
+        position={[0.62, moundHeightAt(0.62, 0.32) - 0.01, 0.32]}
+        rotationY={-0.35}
+        snowColor={palette.snowTint}
+      />
 
       {/* Flat Cobblestone Path Stepping Stones nestled in snow */}
       {[0.44, 0.63, 0.82].map((zPos, i) => {
@@ -312,11 +519,12 @@ function CottageScene({
         );
       })}
 
-      {/* Flanking Pines */}
+      {/* Flanking Layered Spruces */}
       <PineTree
         position={[-0.78, moundHeightAt(-0.78, -0.45) - 0.02, -0.45]}
         scale={treeScaleA}
         snowColor={palette.snowTint}
+        decorated
       />
       <PineTree
         position={[0.82, moundHeightAt(0.82, -0.35) - 0.02, -0.35]}
@@ -447,15 +655,23 @@ function VillageScene({
         />
       </mesh>
 
+      {/* Hero Festive Star-Topped Village Tree */}
       <PineTree
         position={[-0.95, moundHeightAt(-0.95, -0.68) - 0.02, -0.68]}
-        scale={0.75}
+        scale={0.85}
         snowColor={palette.snowTint}
+        decorated
       />
       <PineTree
         position={[0.92, moundHeightAt(0.92, -0.66) - 0.02, -0.66]}
-        scale={0.8}
+        scale={0.86}
         snowColor={palette.snowTint}
+      />
+      <SnowLightSpill
+        position={[0, moundHeightAt(0, -0.22) + 0.012, -0.22]}
+        scale={0.75}
+        color={palette.windowGlow}
+        opacity={0.34}
       />
     </group>
   );
@@ -755,14 +971,28 @@ export function DioramaScene({
     <group>
       {/* Interior Snowbank Mound (solid opaque from top, side, and bottom angles; UV seam facing rear) */}
       <mesh geometry={snowbankGeo} rotation={[0, Math.PI, 0]} receiveShadow>
-        <meshStandardMaterial
+        <meshPhysicalMaterial
           color={palette.snowTint}
           bumpMap={snowBump}
-          bumpScale={0.012}
-          roughness={0.76}
+          bumpScale={0.014}
+          roughness={0.72}
           metalness={0.02}
-          envMapIntensity={1.15}
+          clearcoat={0.08}
+          clearcoatRoughness={0.82}
+          envMapIntensity={1.2}
           side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Soft frosted icy meniscus ring blending snow bowl cleanly into brass collar */}
+      <mesh position={[0, -1.355, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.38, 0.042, 10, 48]} />
+        <meshPhysicalMaterial
+          color={palette.rimLight}
+          transparent
+          opacity={0.42}
+          roughness={0.18}
+          metalness={0.05}
         />
       </mesh>
 

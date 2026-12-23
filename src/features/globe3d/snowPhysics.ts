@@ -24,6 +24,10 @@ export interface SnowSimulation {
   turbulence: number;
   vortex: number;
   time: number;
+  textTargets: Float32Array | null;
+  textTargetCount: number;
+  textMorphElapsed: number;
+  textMorphDuration: number;
 }
 
 /**
@@ -114,7 +118,31 @@ export function createSnowSimulation(
     turbulence: 0.45,
     vortex: 0.35,
     time: 0,
+    textTargets: null,
+    textTargetCount: 0,
+    textMorphElapsed: 0,
+    textMorphDuration: 4.4,
   };
+}
+
+/**
+ * Starts a timed "snow forms text" animation cycle using pre-sampled 3D glyph coordinates.
+ */
+export function triggerTextFormation(
+  sim: SnowSimulation,
+  targets: Float32Array,
+  duration = 4.4,
+): void {
+  const count = Math.floor(targets.length / 3);
+  if (count <= 0) {
+    sim.textTargets = null;
+    sim.textTargetCount = 0;
+    return;
+  }
+  sim.textTargets = targets;
+  sim.textTargetCount = Math.min(count, Math.floor(sim.particles.length * 0.72));
+  sim.textMorphElapsed = 0;
+  sim.textMorphDuration = duration;
 }
 
 /**
@@ -190,6 +218,22 @@ export function stepSnowPhysics(
   sim.turbulence *= Math.exp(-0.48 * dt);
   sim.vortex *= Math.exp(-0.56 * dt);
 
+  let morphWeight = 0;
+  if (sim.textTargets && sim.textTargetCount > 0) {
+    sim.textMorphElapsed += dt;
+    if (sim.textMorphElapsed >= sim.textMorphDuration) {
+      sim.textTargets = null;
+      sim.textTargetCount = 0;
+      sim.turbulence = Math.max(sim.turbulence, 0.55);
+    } else {
+      const tNorm = sim.textMorphElapsed / sim.textMorphDuration;
+      // 0..0.11 = swirling burst up; 0.11..0.30 = gather onto letters; 0.30..0.82 = hold crisp text; 0.82..1.0 = release & swirl
+      const rampIn = Math.min(1, Math.max(0, (tNorm - 0.08) / 0.2));
+      const rampOut = tNorm > 0.82 ? Math.max(0, 1 - (tNorm - 0.82) / 0.18) : 1;
+      morphWeight = rampIn * rampOut;
+    }
+  }
+
   const drag = Math.exp(-3.1 * dt);
   const gravity = continuousDrift ? 0.22 : 0.45;
   const rMax = SNOW_INNER_RADIUS;
@@ -197,14 +241,43 @@ export function stepSnowPhysics(
 
   for (let i = 0; i < sim.particles.length; i += 1) {
     const p = sim.particles[i];
+    const inTextFormation =
+      morphWeight > 0.01 &&
+      !p.isBokeh &&
+      sim.textTargets !== null &&
+      i < sim.textTargetCount;
 
     if (p.settled) {
-      if (sim.turbulence > 0.35 || continuousDrift) {
+      if (sim.turbulence > 0.35 || continuousDrift || inTextFormation) {
         p.settled = false;
         p.vy = 0.45 + 0.35 * Math.abs(Math.sin(p.phase + sim.time));
       } else {
         continue;
       }
+    }
+
+    if (inTextFormation && sim.textTargets) {
+      const tx = sim.textTargets[i * 3];
+      const ty = sim.textTargets[i * 3 + 1];
+      const tz = sim.textTargets[i * 3 + 2];
+      // Subtle living micro-breathe so letters stay silky snow rather than static dots
+      const shimX = Math.sin(sim.time * 2.2 + p.phase) * 0.008;
+      const shimY = Math.cos(sim.time * 1.9 + p.phase) * 0.008;
+      const spring = 10.5 * morphWeight;
+      const textDrag = Math.exp(-6.8 * dt);
+
+      p.vx += (tx + shimX - p.x) * spring * dt;
+      p.vy += (ty + shimY - p.y) * spring * dt;
+      p.vz += (tz - p.z) * spring * dt;
+
+      p.vx *= textDrag;
+      p.vy *= textDrag;
+      p.vz *= textDrag;
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      continue;
     }
 
     // 1. Curl eddy + gentle orbital float + angular vortex swirl

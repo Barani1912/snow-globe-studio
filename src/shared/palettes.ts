@@ -1,4 +1,12 @@
-import type { BaseStyle, OrnamentKind, PaletteId, SceneId, SnowDensity } from './schema';
+import type {
+  BaseStyle,
+  OrnamentKind,
+  PaletteId,
+  SceneId,
+  SnowDensity,
+  SnowStyle,
+  SongId,
+} from './schema';
 
 export interface PaletteSpec {
   id: PaletteId;
@@ -151,6 +159,28 @@ export const SNOW_META: Record<SnowDensity, { label: string; flakeMultiplier: nu
   light: { label: 'Gentle', flakeMultiplier: 0.5 },
   medium: { label: 'Classic', flakeMultiplier: 0.78 },
   heavy: { label: 'Blizzard', flakeMultiplier: 1.0 },
+};
+
+export const SNOW_STYLE_META: Record<SnowStyle, { label: string; code: number }> = {
+  classic: { label: 'Crisp Flakes', code: 0 },
+  stardust: { label: 'Golden Dust', code: 1 },
+  crystal: { label: 'Ice Crystals', code: 2 },
+  flurry: { label: 'Soft Flurries', code: 3 },
+};
+
+export const SONG_META: Record<SongId, { label: string; subtitle: string }> = {
+  'jingle-bells': {
+    label: 'Jingle Bells',
+    subtitle: 'Warm acoustic calm',
+  },
+  'silent-night': {
+    label: 'Silent Night',
+    subtitle: 'Celesta music box',
+  },
+  'wish-christmas': {
+    label: 'Merry Waltz',
+    subtitle: 'Festive chime box',
+  },
 };
 
 export const ORNAMENT_META: Record<

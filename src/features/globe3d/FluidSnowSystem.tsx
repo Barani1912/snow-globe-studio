@@ -1,25 +1,30 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { SnowDensity } from '../../shared/schema';
-import { SNOW_META, type PaletteSpec } from '../../shared/palettes';
+import type { SnowDensity, SnowStyle } from '../../shared/schema';
+import { SNOW_META, SNOW_STYLE_META, type PaletteSpec } from '../../shared/palettes';
 import type { QualityTier } from '../../shared/settings';
 import {
   createSnowSimulation,
   injectShakeImpulse,
   stepSnowPhysics,
+  triggerTextFormation,
   type SnowSimulation,
 } from './snowPhysics';
+import { sampleSnowTextTargets } from './snowTextSampler';
 
 export interface ShakeSignal {
   nonce: number;
   strength: number;
   dirX: number;
   dirZ: number;
+  morphText?: boolean;
 }
 
 interface FluidSnowSystemProps {
   density: SnowDensity;
+  snowStyle?: SnowStyle;
+  greeting: string;
   seed: number;
   palette: PaletteSpec;
   tier: QualityTier;
@@ -36,6 +41,7 @@ const SNOW_VERTEX_SHADER = /* glsl */ `
 
   uniform float uPixelRatio;
   uniform float uTime;
+  uniform float uSnowStyle;
 
   varying float vAlpha;
   varying float vPhase;
@@ -46,7 +52,8 @@ const SNOW_VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     float dist = max(1.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * (460.0 / dist), 2.0, 48.0);
+    float styleSize = uSnowStyle > 2.5 ? 1.42 : (uSnowStyle > 1.5 ? 1.2 : 1.08);
+    gl_PointSize = clamp(aSize * styleSize * uPixelRatio * (540.0 / dist), 2.8, 54.0);
 
     // Subtle facet tumble sparkle as flakes catch studio key light
     float tumble = sin(uTime * 3.4 + aPhase * 7.1 + position.y * 4.0);
@@ -60,6 +67,7 @@ const SNOW_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uColor;
   uniform vec3 uWarmTint;
   uniform float uIsBokeh;
+  uniform float uSnowStyle;
 
   varying float vAlpha;
   varying float vPhase;
@@ -73,24 +81,53 @@ const SNOW_FRAGMENT_SHADER = /* glsl */ `
     if (uIsBokeh > 0.5) {
       // Soft foreground bokeh disc kept subtle so the interior stays razor-sharp
       float soft = pow(1.0 - r, 2.4);
-      vec3 col = mix(uColor, uWarmTint, 0.28);
+      vec3 col = mix(uColor, uWarmTint, uSnowStyle > 0.5 && uSnowStyle < 1.5 ? 0.65 : 0.28);
       gl_FragColor = vec4(col, soft * vAlpha * 0.55);
       return;
     }
 
-    // Crisp crystal micro-flake with luminous center + 6-point glint
-    float core = exp(-r * r * 5.2);
     float angle = atan(uv.y, uv.x) + vPhase;
+
+    if (uSnowStyle > 2.5) {
+      // 3: Soft Downy Flurries
+      float puff = exp(-r * r * 3.1) * (1.0 - smoothstep(0.75, 1.0, r));
+      vec3 col = mix(uColor, vec3(1.0), 0.65);
+      gl_FragColor = vec4(col, clamp(puff * vAlpha * 0.92, 0.0, 1.0));
+      return;
+    }
+
+    if (uSnowStyle > 1.5) {
+      // 2: Sharp 4-point Ice Crystals
+      float diamond = pow(abs(cos(angle * 2.0)), 4.0) * (1.0 - r);
+      float core = exp(-r * r * 6.5);
+      vec3 iceCol = mix(uColor, vec3(0.84, 0.96, 1.0), 0.5 + vGlint * 0.5);
+      gl_FragColor = vec4(iceCol, clamp((core + diamond * 0.85) * vAlpha, 0.0, 1.0));
+      return;
+    }
+
+    if (uSnowStyle > 0.5) {
+      // 1: Golden Stardust
+      float glintSpark = pow(abs(cos(angle * 2.0)), 8.0) * (1.0 - r) * (0.45 + 0.55 * vGlint);
+      float core = exp(-r * r * 5.8);
+      vec3 goldCol = mix(vec3(1.0, 0.96, 0.86), uWarmTint, 0.42 + vGlint * 0.35);
+      gl_FragColor = vec4(goldCol, clamp((core + glintSpark * 0.9) * vAlpha, 0.0, 1.0));
+      return;
+    }
+
+    // 0: Crisp 6-point Snowflake Micro-Flakes
+    float core = exp(-r * r * 5.2);
     float star = pow(abs(cos(angle * 3.0)), 6.0) * (1.0 - r) * vGlint;
 
-    vec3 col = mix(uColor, vec3(1.0), 0.45 + vGlint * 0.55);
-    float alpha = clamp((core + star * 0.7) * vAlpha, 0.0, 1.0);
+    vec3 col = mix(uColor, vec3(1.0), 0.5 + vGlint * 0.5);
+    float alpha = clamp((core + star * 0.72) * vAlpha, 0.0, 1.0);
     gl_FragColor = vec4(col, alpha);
   }
 `;
 
 export function FluidSnowSystem({
   density,
+  snowStyle = 'classic',
+  greeting,
   seed,
   palette,
   tier,
@@ -99,9 +136,10 @@ export function FluidSnowSystem({
   shakeSignal,
   tiltRef,
 }: FluidSnowSystemProps) {
+  const styleCode = SNOW_STYLE_META[snowStyle].code;
   const { flakeCount, bokehCount } = useMemo(() => {
-    const baseFlakes = tier === 'studio' ? 1050 : tier === 'balanced' ? 850 : 650;
-    const baseBokeh = tier === 'studio' ? 55 : tier === 'balanced' ? 45 : 35;
+    const baseFlakes = tier === 'studio' ? 2400 : tier === 'balanced' ? 1850 : 1300;
+    const baseBokeh = tier === 'studio' ? 95 : tier === 'balanced' ? 75 : 55;
     const mult = SNOW_META[density].flakeMultiplier;
     return {
       flakeCount: Math.round(baseFlakes * mult),
@@ -184,9 +222,10 @@ export function FluidSnowSystem({
           uColor: { value: new THREE.Color(palette.snowTint) },
           uWarmTint: { value: new THREE.Color(palette.warmLight) },
           uIsBokeh: { value: 0 },
+          uSnowStyle: { value: styleCode },
         },
       }),
-    [palette.snowTint, palette.warmLight],
+    [palette.snowTint, palette.warmLight, styleCode],
   );
 
   const bokehMat = useMemo(
@@ -203,9 +242,10 @@ export function FluidSnowSystem({
           uColor: { value: new THREE.Color(palette.snowTint) },
           uWarmTint: { value: new THREE.Color(palette.warmLight) },
           uIsBokeh: { value: 1 },
+          uSnowStyle: { value: styleCode },
         },
       }),
-    [palette.snowTint, palette.warmLight],
+    [palette.snowTint, palette.warmLight, styleCode],
   );
 
   useEffect(() => {
@@ -228,9 +268,16 @@ export function FluidSnowSystem({
           shakeSignal.dirX * scale,
           shakeSignal.dirZ * scale,
         );
+        if (!reduceMotion && shakeSignal.morphText !== false) {
+          const maxPts = Math.min(1150, Math.floor(flakeCount * 0.62));
+          const targets = sampleSnowTextTargets(greeting, maxPts);
+          if (targets.length > 0) {
+            triggerTextFormation(simRef.current, targets, 4.4);
+          }
+        }
       }
     }
-  }, [shakeSignal, reduceMotion]);
+  }, [shakeSignal, reduceMotion, greeting, flakeCount]);
 
   useFrame((_, rawDelta) => {
     const sim = simRef.current;

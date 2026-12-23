@@ -4,27 +4,36 @@ import {
   PALETTES,
   SCENE_META,
   SNOW_META,
+  SNOW_STYLE_META,
+  SONG_META,
 } from '../../shared/palettes';
 import {
   BASE_STYLES,
   PALETTE_IDS,
   SCENE_IDS,
   SNOW_DENSITIES,
+  SNOW_STYLES,
+  SONG_IDS,
   type BaseStyle,
   type GlobeConfig,
   type PaletteId,
   type SceneId,
   type SnowDensity,
+  type SnowStyle,
+  type SongId,
 } from '../../shared/schema';
 
 interface ScenePickerProps {
   config: GlobeConfig;
   isEdited: boolean;
   focusColorsFirst?: boolean;
+  selectedSong: SongId;
   onSelectScene: (scene: SceneId) => void;
   onSelectBase: (base: BaseStyle) => void;
   onSelectPalette: (palette: PaletteId) => void;
   onSelectSnow: (snow: SnowDensity) => void;
+  onSelectSnowStyle: (style: SnowStyle) => void;
+  onSelectSong: (song: SongId) => void;
   onRandomize: () => void;
   onReset: () => void;
 }
@@ -116,14 +125,115 @@ function PedestalBaseSection({
   );
 }
 
+function SnowControlsSection({
+  snow,
+  snowStyle,
+  onSelectSnow,
+  onSelectSnowStyle,
+}: {
+  snow: SnowDensity;
+  snowStyle: SnowStyle;
+  onSelectSnow: (snow: SnowDensity) => void;
+  onSelectSnowStyle: (style: SnowStyle) => void;
+}) {
+  return (
+    <>
+      <section aria-labelledby="snow-type-heading" className="panel-section">
+        <h2 id="snow-type-heading" className="section-title">
+          Snow Type
+        </h2>
+        <div className="option-grid option-grid--2" role="group" aria-label="Snow particle style">
+          {SNOW_STYLES.map((id) => {
+            const meta = SNOW_STYLE_META[id];
+            const selected = snowStyle === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`segment-btn ${selected ? 'is-selected' : ''}`}
+                aria-pressed={selected}
+                onClick={() => onSelectSnowStyle(id)}
+              >
+                {selected && <span aria-hidden="true">✓ </span>}
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section aria-labelledby="snow-heading" className="panel-section">
+        <h2 id="snow-heading" className="section-title">
+          Snow Density
+        </h2>
+        <div className="segmented-row" role="group" aria-label="Snowfall density">
+          {SNOW_DENSITIES.map((id) => {
+            const meta = SNOW_META[id];
+            const selected = snow === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`segment-btn ${selected ? 'is-selected' : ''}`}
+                aria-pressed={selected}
+                onClick={() => onSelectSnow(id)}
+              >
+                {selected && <span aria-hidden="true">✓ </span>}
+                {meta.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function SongSelectorSection({
+  selectedSong,
+  onSelectSong,
+}: {
+  selectedSong: SongId;
+  onSelectSong: (song: SongId) => void;
+}) {
+  return (
+    <section aria-labelledby="song-heading" className="panel-section">
+      <h2 id="song-heading" className="section-title">
+        Festive Song
+      </h2>
+      <div className="segmented-row" role="group" aria-label="Background song">
+        {SONG_IDS.map((id) => {
+          const meta = SONG_META[id];
+          const selected = selectedSong === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`segment-btn ${selected ? 'is-selected' : ''}`}
+              aria-pressed={selected}
+              onClick={() => onSelectSong(id)}
+            >
+              {selected && <span aria-hidden="true">♫ </span>}
+              {meta.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function ScenePicker({
   config,
   isEdited,
   focusColorsFirst = false,
+  selectedSong,
   onSelectScene,
   onSelectBase,
   onSelectPalette,
   onSelectSnow,
+  onSelectSnowStyle,
+  onSelectSong,
   onRandomize,
   onReset,
 }: ScenePickerProps) {
@@ -152,6 +262,16 @@ export function ScenePicker({
         <PedestalBaseSection
           selectedBase={config.base}
           onSelectBase={onSelectBase}
+        />
+        <SnowControlsSection
+          snow={config.snow}
+          snowStyle={config.snowStyle ?? 'classic'}
+          onSelectSnow={onSelectSnow}
+          onSelectSnowStyle={onSelectSnowStyle}
+        />
+        <SongSelectorSection
+          selectedSong={selectedSong}
+          onSelectSong={onSelectSong}
         />
       </div>
     );
@@ -200,29 +320,17 @@ export function ScenePicker({
         onSelectBase={onSelectBase}
       />
 
-      <section aria-labelledby="snow-heading" className="panel-section">
-        <h2 id="snow-heading" className="section-title">
-          Snow Density
-        </h2>
-        <div className="segmented-row" role="group" aria-label="Snowfall density">
-          {SNOW_DENSITIES.map((id) => {
-            const meta = SNOW_META[id];
-            const selected = config.snow === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`segment-btn ${selected ? 'is-selected' : ''}`}
-                aria-pressed={selected}
-                onClick={() => onSelectSnow(id)}
-              >
-                {selected && <span aria-hidden="true">✓ </span>}
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <SnowControlsSection
+        snow={config.snow}
+        snowStyle={config.snowStyle ?? 'classic'}
+        onSelectSnow={onSelectSnow}
+        onSelectSnowStyle={onSelectSnowStyle}
+      />
+
+      <SongSelectorSection
+        selectedSong={selectedSong}
+        onSelectSong={onSelectSong}
+      />
 
       <div className="utility-row">
         <button type="button" className="btn-secondary" onClick={onRandomize}>
