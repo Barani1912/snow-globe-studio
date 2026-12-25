@@ -250,8 +250,9 @@ export function createPlaqueCanvasTexture(
   from: string | undefined,
   greeting: string,
   baseStyle: BaseStyle,
+  customBaseText?: string,
 ): THREE.CanvasTexture {
-  const w = 1024;
+  const w = 1280;
   const h = 256;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -260,13 +261,17 @@ export function createPlaqueCanvasTexture(
 
   ctx.clearRect(0, 0, w, h);
 
-  // Determine inscription text
+  // Determine inscription text (explicit baseText takes priority)
+  const cleanBase = customBaseText?.trim();
   const cleanTo = to?.trim();
   const cleanFrom = from?.trim();
   let primaryLine: string;
   let secondaryLine: string;
 
-  if (cleanTo && cleanFrom) {
+  if (cleanBase) {
+    primaryLine = cleanBase;
+    secondaryLine = cleanTo && cleanFrom ? `For ${cleanTo} · From ${cleanFrom}` : '';
+  } else if (cleanTo && cleanFrom) {
     primaryLine = `For ${cleanTo}`;
     secondaryLine = `From ${cleanFrom}`;
   } else if (cleanTo) {
@@ -292,13 +297,29 @@ export function createPlaqueCanvasTexture(
   const shadowColor = isBrassBase ? 'rgba(255, 240, 198, 0.55)' : 'rgba(12, 6, 2, 0.72)';
   const subColor = isBrassBase ? '#3b230b' : '#f1d48a';
 
-  // Decorative 4-point star flourishes around main inscription
-  const pFontSize = secondaryLine ? 78 : 104;
-  ctx.font = `700 ${pFontSize}px ${fontStack}`;
-  const wrappedPrimary = wrapUnicodeText(ctx, primaryLine, w - 120, 1);
-  const baseText = wrappedPrimary.lines[0] ?? primaryLine;
-  const dir = detectTextDirection(baseText);
-  const decoratedPrimary = dir === 'rtl' ? baseText : `✦ ${baseText} ✦`;
+  // Auto-fit primary font size so full inscription renders cleanly without ellipsis
+  const maxWidth = w - 120;
+  let fittedSize = secondaryLine ? 76 : 98;
+  let decoratedPrimary = primaryLine;
+  const dir = detectTextDirection(primaryLine);
+
+  while (fittedSize >= 50) {
+    ctx.font = `700 ${fittedSize}px ${fontStack}`;
+    const candidate = dir === 'rtl' ? primaryLine : `✦ ${primaryLine} ✦`;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      decoratedPrimary = candidate;
+      break;
+    }
+    fittedSize -= 6;
+  }
+
+  if (fittedSize < 50) {
+    ctx.font = `700 50px ${fontStack}`;
+    const wrapped = wrapUnicodeText(ctx, primaryLine, maxWidth - 80, 1);
+    const baseText = wrapped.lines[0] ?? primaryLine;
+    decoratedPrimary = dir === 'rtl' ? baseText : `✦ ${baseText} ✦`;
+  }
+
   ctx.direction = dir;
 
   const yPrimary = secondaryLine ? 88 : 128;
@@ -308,8 +329,13 @@ export function createPlaqueCanvasTexture(
   ctx.fillText(decoratedPrimary, w / 2, yPrimary);
 
   if (secondaryLine) {
-    ctx.font = `600 50px ${fontStack}`;
-    const wrappedSec = wrapUnicodeText(ctx, secondaryLine, w - 130, 1);
+    let secSize = 48;
+    while (secSize >= 32) {
+      ctx.font = `600 ${secSize}px ${fontStack}`;
+      if (ctx.measureText(secondaryLine).width <= w - 140) break;
+      secSize -= 4;
+    }
+    const wrappedSec = wrapUnicodeText(ctx, secondaryLine, w - 140, 1);
     const sText = wrappedSec.lines[0] ?? secondaryLine;
     ctx.direction = detectTextDirection(sText);
 

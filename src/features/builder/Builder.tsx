@@ -49,6 +49,7 @@ interface BuilderProps {
   onSetOrnament: (slot: OrnamentSlot, kind: OrnamentKind | null) => void;
   onClearOrnaments: () => void;
   onChangeGreeting: (value: string) => void;
+  onChangeBaseText: (value: string) => void;
   onChangeTo: (value: string) => void;
   onChangeFrom: (value: string) => void;
   onSelectPhoto: (photo: DecodedPhoto) => void;
@@ -98,6 +99,7 @@ export function Builder({
   onSetOrnament,
   onClearOrnaments,
   onChangeGreeting,
+  onChangeBaseText,
   onChangeTo,
   onChangeFrom,
   onSelectPhoto,
@@ -366,9 +368,11 @@ export function Builder({
         {activeTab === 'message' && (
           <Greeting
             greeting={config.greeting}
+            baseText={config.baseText ?? ''}
             to={config.to ?? ''}
             from={config.from ?? ''}
             onChangeGreeting={onChangeGreeting}
+            onChangeBaseText={onChangeBaseText}
             onChangeTo={onChangeTo}
             onChangeFrom={onChangeFrom}
           />

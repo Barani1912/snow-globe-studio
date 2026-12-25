@@ -68,6 +68,7 @@ export function encodeGlobeConfig(
   if (safeConfig.snowStyle && safeConfig.snowStyle !== 'classic') {
     compact.snowStyle = safeConfig.snowStyle;
   }
+  if (safeConfig.baseText) compact.baseText = safeConfig.baseText;
   if (safeConfig.to) compact.to = safeConfig.to;
   if (safeConfig.from) compact.from = safeConfig.from;
 

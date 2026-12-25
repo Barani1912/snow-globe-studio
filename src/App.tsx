@@ -61,6 +61,7 @@ type ConfigAction =
   | { type: 'setOrnament'; slot: OrnamentSlot; kind: OrnamentKind | null }
   | { type: 'clearOrnaments' }
   | { type: 'greeting'; greeting: string }
+  | { type: 'baseText'; baseText: string }
   | { type: 'to'; to: string }
   | { type: 'from'; from: string }
   | { type: 'randomize'; seed: number }
@@ -92,6 +93,8 @@ function configReducer(state: GlobeConfig, action: ConfigAction): GlobeConfig {
       return { ...state, ornaments: [] };
     case 'greeting':
       return { ...state, greeting: action.greeting };
+    case 'baseText':
+      return { ...state, baseText: action.baseText || undefined };
     case 'to':
       return { ...state, to: action.to || undefined };
     case 'from':
@@ -726,6 +729,7 @@ export function App() {
             }
             onClearOrnaments={() => dispatch({ type: 'clearOrnaments' })}
             onChangeGreeting={(greeting) => dispatch({ type: 'greeting', greeting })}
+            onChangeBaseText={(baseText) => dispatch({ type: 'baseText', baseText })}
             onChangeTo={(to) => dispatch({ type: 'to', to })}
             onChangeFrom={(from) => dispatch({ type: 'from', from })}
             onSelectPhoto={handleSelectPhoto}

@@ -444,6 +444,7 @@ function GlobeAssembly({
 
         <GlobeBase
           baseStyle={config.base}
+          baseText={config.baseText}
           to={config.to}
           from={config.from}
           greeting={config.greeting}

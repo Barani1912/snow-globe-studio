@@ -3,6 +3,8 @@ import {
   GREETING_PRESETS,
   MAX_ALIAS_BYTES,
   MAX_ALIAS_GRAPHEMES,
+  MAX_BASE_TEXT_BYTES,
+  MAX_BASE_TEXT_GRAPHEMES,
   MAX_GREETING_BYTES,
   MAX_GREETING_GRAPHEMES,
   countGraphemes,
@@ -13,9 +15,11 @@ import { wrapUnicodeText } from '../share/textLayout';
 
 interface GreetingProps {
   greeting: string;
+  baseText: string;
   to: string;
   from: string;
   onChangeGreeting: (value: string) => void;
+  onChangeBaseText: (value: string) => void;
   onChangeTo: (value: string) => void;
   onChangeFrom: (value: string) => void;
 }
@@ -36,14 +40,17 @@ function getMeasureCtx(): CanvasRenderingContext2D | null {
 
 export function Greeting({
   greeting,
+  baseText,
   to,
   from,
   onChangeGreeting,
+  onChangeBaseText,
   onChangeTo,
   onChangeFrom,
 }: GreetingProps) {
   const gCount = countGraphemes(greeting);
   const gBytes = utf8ByteLength(greeting);
+  const baseCount = countGraphemes(baseText);
   const toCount = countGraphemes(to);
   const fromCount = countGraphemes(from);
 
@@ -69,6 +76,20 @@ export function Greeting({
       onChangeGreeting(raw.normalize('NFC'));
     } else {
       onChangeGreeting(clean.text);
+    }
+  };
+
+  const handleBaseTextInput = (raw: string) => {
+    const clean = sanitizeUserText(
+      raw,
+      MAX_BASE_TEXT_GRAPHEMES,
+      MAX_BASE_TEXT_BYTES,
+      false,
+    );
+    if (!clean.truncated && countGraphemes(raw) <= MAX_BASE_TEXT_GRAPHEMES && utf8ByteLength(raw) <= MAX_BASE_TEXT_BYTES) {
+      onChangeBaseText(raw.normalize('NFC'));
+    } else {
+      onChangeBaseText(clean.text);
     }
   };
 
@@ -143,9 +164,29 @@ export function Greeting({
         </p>
       </section>
 
+      <section aria-labelledby="base-text-heading" className="panel-section">
+        <div className="section-header-row">
+          <label htmlFor="base-text-input" id="base-text-heading" className="section-title">
+            Base Text (Printed on Pedestal)
+          </label>
+          <span className="meter-text">
+            {baseCount}/{MAX_BASE_TEXT_GRAPHEMES}
+          </span>
+        </div>
+        <input
+          id="base-text-input"
+          type="text"
+          className="text-input"
+          dir="auto"
+          value={baseText}
+          placeholder="e.g. Happy Holidays (leave blank to use greeting)"
+          onChange={(e) => handleBaseTextInput(e.target.value)}
+        />
+      </section>
+
       <section aria-labelledby="aliases-heading" className="panel-section">
         <h2 id="aliases-heading" className="section-title">
-          Engraved Plaque Names (Optional)
+          Names (Optional)
         </h2>
         <div className="field-pair">
           <div className="field-group">

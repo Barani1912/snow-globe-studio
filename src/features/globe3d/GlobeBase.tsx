@@ -10,12 +10,13 @@ import {
 
 interface GlobeBaseProps {
   baseStyle: BaseStyle;
+  baseText?: string;
   to?: string;
   from?: string;
   greeting: string;
 }
 
-export function GlobeBase({ baseStyle, to, from, greeting }: GlobeBaseProps) {
+export function GlobeBase({ baseStyle, baseText, to, from, greeting }: GlobeBaseProps) {
   const latheGeo = useMemo(() => {
     const pts: THREE.Vector2[] = [
       new THREE.Vector2(0.0, -2.27),
@@ -77,8 +78,8 @@ export function GlobeBase({ baseStyle, to, from, greeting }: GlobeBaseProps) {
   }, [latheGeo, collarGeo, inscriptionGeo]);
 
   const plaqueTexture = useMemo(
-    () => createPlaqueCanvasTexture(to, from, greeting, baseStyle),
-    [to, from, greeting, baseStyle],
+    () => createPlaqueCanvasTexture(to, from, greeting, baseStyle, baseText),
+    [to, from, greeting, baseStyle, baseText],
   );
 
   useEffect(() => {

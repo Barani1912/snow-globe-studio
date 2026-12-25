@@ -39,6 +39,7 @@ export interface GlobeConfig {
   ornaments: OrnamentPlacement[];
   seed: number;
   greeting: string;
+  baseText?: string;
   to?: string;
   from?: string;
 }
@@ -51,6 +52,8 @@ export const GREETING_PRESETS = [
 
 export const MAX_GREETING_GRAPHEMES = 100;
 export const MAX_GREETING_BYTES = 400;
+export const MAX_BASE_TEXT_GRAPHEMES = 36;
+export const MAX_BASE_TEXT_BYTES = 144;
 export const MAX_ALIAS_GRAPHEMES = 24;
 export const MAX_ALIAS_BYTES = 96;
 
@@ -64,6 +67,7 @@ export const ALLOWED_CONFIG_KEYS = new Set([
   'ornaments',
   'seed',
   'greeting',
+  'baseText',
   'to',
   'from',
 ]);
@@ -301,6 +305,18 @@ export function validateGlobeConfig(raw: unknown): ValidationResult {
     warnings.push('Ignored invalid greeting.');
   }
 
+  let baseText: string | undefined;
+  if (typeof record.baseText === 'string') {
+    const res = sanitizeUserText(
+      record.baseText,
+      MAX_BASE_TEXT_GRAPHEMES,
+      MAX_BASE_TEXT_BYTES,
+      false,
+    );
+    if (res.text.length > 0) baseText = res.text;
+    if (res.truncated) warnings.push('Base text was shortened.');
+  }
+
   let to: string | undefined;
   if (typeof record.to === 'string') {
     const res = sanitizeUserText(record.to, MAX_ALIAS_GRAPHEMES, MAX_ALIAS_BYTES, false);
@@ -325,6 +341,7 @@ export function validateGlobeConfig(raw: unknown): ValidationResult {
     ornaments,
     seed,
     greeting,
+    ...(baseText ? { baseText } : {}),
     ...(to ? { to } : {}),
     ...(from ? { from } : {}),
   };
@@ -343,6 +360,7 @@ export function cloneConfig(config: GlobeConfig): GlobeConfig {
     ornaments: config.ornaments.map((o) => ({ ...o })),
     seed: config.seed >>> 0,
     greeting: config.greeting,
+    ...(config.baseText ? { baseText: config.baseText } : {}),
     ...(config.to ? { to: config.to } : {}),
     ...(config.from ? { from: config.from } : {}),
   };
@@ -365,7 +383,12 @@ export function stripPersonalFields(config: GlobeConfig): GlobeConfig {
 export function hasCustomText(config: GlobeConfig): boolean {
   const g = config.greeting.trim();
   const isPreset = (GREETING_PRESETS as readonly string[]).includes(g);
-  return Boolean((g.length > 0 && !isPreset) || config.to?.trim() || config.from?.trim());
+  return Boolean(
+    (g.length > 0 && !isPreset) ||
+      config.baseText?.trim() ||
+      config.to?.trim() ||
+      config.from?.trim(),
+  );
 }
 
 export function isConfigEdited(config: GlobeConfig): boolean {
